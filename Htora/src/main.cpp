@@ -1,57 +1,58 @@
-#include <Arduino.h>
 
 #include <Arduino.h>
 
-// ===== Пины =====
-const int PIN_IN1 = 26;   // D26 -> IN1 драйвера (направление «вперёд»)
-const int PIN_IN2 = 25;   // D25 -> IN2 драйвера (направление «назад»)
-// ENA управляется джампером на плате — канал всегда включён, скорость максимальная
+const int PIN_IN1 = 26;
+const int PIN_IN2 = 25;
+const int PIN_ENA = 27;   // вход ENA драйвера (джампер снят!)
 
-// ===== Состояние =====
-String mode = "stop";
+int speed = 180;          // 0..255, стартовое значение
 
-void motorStop() {
-  digitalWrite(PIN_IN1, LOW);
-  digitalWrite(PIN_IN2, LOW);
-  mode = "stop";
-}
-
-void motorOpen() {   // одна сторона вращения
-  digitalWrite(PIN_IN1, HIGH);
-  digitalWrite(PIN_IN2, LOW);
-  mode = "open";
-}
-
-void motorClose() {  // другая сторона вращения
-  digitalWrite(PIN_IN1, LOW);
-  digitalWrite(PIN_IN2, HIGH);
-  mode = "close";
+void applySpeed() {
+  ledcWrite(PIN_ENA, speed);
 }
 
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_IN1, OUTPUT);
-  pinMode(PIN_IN2, OUTPUT);
-  motorStop();
-  Serial.println();
-  Serial.println("=== Штора v1. Моторный тест ===");
-  Serial.println("Команды: o=открыть, c=закрыть, s=стоп, ?=статус");
+  pinMode(PIN_ENA, OUTPUT);
+  ledcAttach(PIN_ENA, 20000, 8);  // 20 кГц, 8 бит — мотор не «пищит»
+  ledcWrite(PIN_ENA, speed);
+  Serial.println("=== Штора v1.5: скорость регулируется ===");
+  Serial.println("o=вперёд, c=назад, s=стоп, +=быстрее, -=медленнее, ?=статус");
 }
 
 void loop() {
-  // 1) принимаем команды из Serial Monitor
   if (Serial.available()) {
     char c = Serial.read();
-    if (c == 'o') { motorOpen();  Serial.println("-> Вперед (open)"); }
-    if (c == 'c') { motorClose(); Serial.println("-> Назад (close)"); }
-    if (c == 's') { motorStop();  Serial.println("-> Стоп"); }
-    if (c == '?') { Serial.printf("Режим: %s\n", mode.c_str()); }
-  }
-
-  // 2) раз в секунду печатаем «я жив» — удобно для диагностики
-  static unsigned long lastBeat = 0;
-  if (millis() - lastBeat > 1000) {
-    lastBeat = millis();
-    Serial.printf("тик... режим: %s\n", mode.c_str());
+    if (c == 'o') {
+      digitalWrite(PIN_IN1, HIGH);
+      digitalWrite(PIN_IN2, LOW);
+      Serial.println("-> Вперед");
+    }
+    if (c == 'c') {
+      digitalWrite(PIN_IN1, LOW);
+      digitalWrite(PIN_IN2, HIGH);
+      Serial.println("-> Назад");
+    }
+    if (c == 's') {
+      digitalWrite(PIN_IN1, LOW);
+      digitalWrite(PIN_IN2, LOW);
+      Serial.println("-> Стоп");
+    }
+    if (c == '+') {
+      speed += 25;
+      if (speed > 255) speed = 255;
+      applySpeed();
+      Serial.printf("Скорость: %d/255\n", speed);
+    }
+    if (c == '-') {
+      speed -= 25;
+      if (speed < 60) speed = 60;   // ниже ~60 мотор может не стартовать под нагрузкой
+      applySpeed();
+      Serial.printf("Скорость: %d/255\n", speed);
+    }
+    if (c == '?') {
+      Serial.printf("Скорость: %d/255\n", speed);
+    }
   }
 }
