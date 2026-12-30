@@ -5,7 +5,11 @@ const int PIN_IN1 = 26;
 const int PIN_IN2 = 25;
 const int PIN_ENA = 27;   // вход ENA драйвера (джампер снят!)
 
-int speed = 180;          // 0..255, стартовое значение
+const int SPEED_STEP = 10;       // шаг изменения скорости
+const int SPEED_MIN  = 150;       // минимальная рабочая скорость
+const int SPEED_MAX  = 255;      // максимум ШИМа
+const int SPEED_START = 200;     // стартовая скорость после включения
+int speed = SPEED_START;
 
 void applySpeed() {
   ledcWrite(PIN_ENA, speed);
@@ -14,9 +18,10 @@ void applySpeed() {
 void setup() {
   Serial.begin(115200);
   pinMode(PIN_IN1, OUTPUT);
+  pinMode(PIN_IN2, OUTPUT);
   pinMode(PIN_ENA, OUTPUT);
   ledcAttach(PIN_ENA, 20000, 8);  // 20 кГц, 8 бит — мотор не «пищит»
-  ledcWrite(PIN_ENA, speed);
+  ledcWrite(PIN_ENA, SPEED_START);
   Serial.println("=== Штора v1.5: скорость регулируется ===");
   Serial.println("o=вперёд, c=назад, s=стоп, +=быстрее, -=медленнее, ?=статус");
 }
@@ -40,19 +45,19 @@ void loop() {
       Serial.println("-> Стоп");
     }
     if (c == '+') {
-      speed += 25;
-      if (speed > 255) speed = 255;
+      speed += SPEED_STEP;
+      if (speed > SPEED_MAX) speed = SPEED_MAX;
       applySpeed();
-      Serial.printf("Скорость: %d/255\n", speed);
+      Serial.printf("Скорость: %d/%d\n", speed, SPEED_MAX);
     }
     if (c == '-') {
-      speed -= 25;
-      if (speed < 60) speed = 60;   // ниже ~60 мотор может не стартовать под нагрузкой
+      speed -= SPEED_STEP;
+      if (speed < SPEED_MIN) speed = SPEED_MIN;   // ниже ~60 мотор может не стартовать под нагрузкой
       applySpeed();
-      Serial.printf("Скорость: %d/255\n", speed);
+      Serial.printf("Скорость: %d/%d\n", speed, SPEED_MAX);
     }
     if (c == '?') {
-      Serial.printf("Скорость: %d/255\n", speed);
+      Serial.printf("Скорость: %d/%d\n", speed, SPEED_MAX);
     }
   }
 }
